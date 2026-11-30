@@ -118,7 +118,7 @@ export const posSaleRouter = createTRPCRouter({
       total: z.number().min(0),
       amountPaid: z.number().min(0),
       paymentMethod: z.string(),
-      balanceId: z.number().optional(),
+      balanceId: z.number({ required_error: "Balance account is required" }),
       notes: z.string().optional(),
     })
   )
@@ -378,7 +378,7 @@ export const posSaleRouter = createTRPCRouter({
         total: z.number().min(0),
         amountPaid: z.number().min(0),
         paymentMethod: z.string(),
-        balanceId: z.number().optional(),
+        balanceId: z.number({ required_error: "Balance account is required" }),
         notes: z.string().optional(),
       })
     )

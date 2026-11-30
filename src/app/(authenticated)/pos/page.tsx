@@ -146,6 +146,12 @@ export default function POSPage() {
       return;
     }
 
+    const balanceId = balanceAccountId;
+    if (!balanceId) {
+      toast.error("Please select a balance account");
+      return;
+    }
+
     if (parseFloat(amountPaid) < total) {
       toast.error("Amount paid is less than total");
       return;
@@ -164,7 +170,7 @@ export default function POSPage() {
         total,
         amountPaid: parseFloat(amountPaid),
         paymentMethod,
-        balanceId: balanceAccountId,
+        balanceId,
         notes: notes || undefined,
       });
 
@@ -205,6 +211,12 @@ export default function POSPage() {
       return;
     }
 
+    const balanceId = balanceAccountId;
+    if (!balanceId) {
+      toast.error("Please select a balance account");
+      return;
+    }
+
     if (parseFloat(amountPaid) < total) {
       toast.error("Amount paid is less than total");
       return;
@@ -224,7 +236,7 @@ export default function POSPage() {
         total,
         amountPaid: parseFloat(amountPaid),
         paymentMethod,
-        balanceId: balanceAccountId,
+        balanceId,
         notes: notes || undefined,
       });
 
@@ -419,6 +431,71 @@ export default function POSPage() {
     return acc;
   }, {} as Record<string, any>) || {};
 
+  const handleExportSummary = () => {
+    if (!filteredSummaryData || (filteredSummaryData.summary?.totalTransactions ?? 0) === 0) {
+      toast.error("No data to export");
+      return;
+    }
+    const methodLabel = (m: string) =>
+      m === "cash" ? "Cash" : m === "digital_wallet" ? "Digital Wallet" : m === "card" ? "Card" : m;
+
+    const workbook = XLSX.utils.book_new();
+
+    const summarySheet = XLSX.utils.aoa_to_sheet([
+      ["POS Summary"],
+      ["From Date", summaryDateFrom],
+      ["To Date", summaryDateTo],
+      ["Payment Method", summaryPaymentMethod === "all" ? "All payment methods" : methodLabel(summaryPaymentMethod)],
+      [],
+      ["Total Sales", filteredSummaryData.summary?.totalSales ?? 0],
+      ["Total Transactions", filteredSummaryData.summary?.totalTransactions ?? 0],
+      ["Total Tax", filteredSummaryData.summary?.totalTax ?? 0],
+      ["Total Discount", filteredSummaryData.summary?.totalDiscount ?? 0],
+    ]);
+    summarySheet["!cols"] = [{ wch: 22 }, { wch: 22 }];
+    XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary");
+
+    const accountSheet = XLSX.utils.json_to_sheet(
+      Object.values(balanceAccountTotals).map((a: any) => ({
+        "Balance Account": a.name,
+        "Cash": a.cash,
+        "Digital Wallet": a.digitalWallet,
+        "Card": a.card,
+        "Total": a.total,
+      })),
+      { header: ["Balance Account", "Cash", "Digital Wallet", "Card", "Total"] },
+    );
+    accountSheet["!cols"] = [{ wch: 28 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+    XLSX.utils.book_append_sheet(workbook, accountSheet, "Balance Accounts");
+
+    const paymentSheet = XLSX.utils.json_to_sheet(
+      Object.entries(filteredSummaryData.paymentMethods ?? {}).map(([method, amount]) => ({
+        "Payment Method": methodLabel(method),
+        "Amount": amount as number,
+      })),
+      { header: ["Payment Method", "Amount"] },
+    );
+    paymentSheet["!cols"] = [{ wch: 22 }, { wch: 16 }];
+    XLSX.utils.book_append_sheet(workbook, paymentSheet, "Payment Methods");
+
+    const itemsSheet = XLSX.utils.json_to_sheet(
+      (filteredSummaryData.topItems ?? []).map((item: any, i: number) => ({
+        "No": i + 1,
+        "Item Name": item.name,
+        "Category": item.category,
+        "Quantity": item.quantity,
+        "Revenue": item.revenue,
+      })),
+      { header: ["No", "Item Name", "Category", "Quantity", "Revenue"] },
+    );
+    itemsSheet["!cols"] = [{ wch: 5 }, { wch: 32 }, { wch: 22 }, { wch: 10 }, { wch: 16 }];
+    XLSX.utils.book_append_sheet(workbook, itemsSheet, "Top Selling Items");
+
+    const filename = `POS_Summary_${summaryDateFrom}_to_${summaryDateTo}.xlsx`;
+    XLSX.writeFile(workbook, filename);
+    toast.success(`Exported summary to ${filename}`);
+  };
+
   return (
     <ProtectedRoute requiredPermissions={["create:pos-sale"]}>
       <div className="h-full p-6">
@@ -602,7 +679,7 @@ export default function POSPage() {
                           onValueChange={(value) => setBalanceAccountId(parseInt(value))}
                         >
                           <SelectTrigger>
-                            <SelectValue placeholder="Select balance account" />
+                            <SelectValue placeholder="Select balance account *" />
                           </SelectTrigger>
                           <SelectContent>
                             {balanceAccounts.items.map((account) => (
@@ -825,6 +902,10 @@ export default function POSPage() {
                       variant="outline"
                     >
                       Reset to Today
+                    </Button>
+                    <Button onClick={handleExportSummary} variant="outline" className="flex items-center gap-2">
+                      <Download className="h-4 w-4" />
+                      Export to Excel
                     </Button>
                   </div>
                 </div>

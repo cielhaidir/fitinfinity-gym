@@ -16,7 +16,7 @@ export const posSaleSchema = z.object({
   total: z.number().min(0),
   amountPaid: z.number().min(0),
   paymentMethod: z.string().min(1, "Payment method is required"),
-  balanceId: z.number().optional(),
+  balanceId: z.number({ required_error: "Balance account is required" }),
   notes: z.string().optional(),
 });
 
