@@ -210,6 +210,9 @@ const permissions = [
   "update:purchase-order",
   "delete:purchase-order",
   "receive:purchase-order",
+
+  // Manual backup (database + uploaded files)
+  "manage:backup",
 ];
 
 export async function seedPermissions(prisma: PrismaClient) {

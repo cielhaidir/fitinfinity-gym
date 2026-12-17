@@ -323,6 +323,9 @@ async function main() {
     // Point History
     { name: "list:point-history" },
     { name: "adjust:point" },
+
+    // Manual backup (database + uploaded files)
+    { name: "manage:backup" },
   ];
 
   console.log("🌱 Seeding permissions...");

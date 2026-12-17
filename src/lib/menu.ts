@@ -365,6 +365,12 @@ export const Menu: { navMain: MenuGroup[] } = {
               icon: Mail,
               requiredPermission: "menu:config",
             },
+            {
+              title: "Backup",
+              url: "/management/backup",
+              icon: Database,
+              requiredPermission: "manage:backup",
+            },
           ],
         },
       ],
