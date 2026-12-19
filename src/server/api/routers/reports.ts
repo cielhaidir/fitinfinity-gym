@@ -6,6 +6,8 @@ import {
 } from "@/server/api/trpc";
 import { toGMT8StartOfDay, toGMT8EndOfDay } from "@/lib/timezone";
 import { ACTIVE_SUB_WHERE } from "@/server/utils/subscriptionFilters";
+import { buildAnnualReport } from "@/server/utils/annualReport";
+import { buildLoyalMembersReport } from "@/server/utils/loyalMembers";
 
 /**
  * Reports Router
@@ -1395,4 +1397,19 @@ export const reportsRouter = createTRPCRouter({
 
       return { items, totalCount };
     }),
+
+  /**
+   * Annual Report
+   * Yearly evaluation figures: active members, new / renewal / rejoin, churn, revenue and visits.
+   */
+  annual: permissionProtectedProcedure(["report:active-membership"])
+    .input(z.object({ year: z.number().int().min(2000).max(2100) }))
+    .query(({ ctx, input }) => buildAnnualReport(ctx.db, input.year)),
+
+  /**
+   * Loyal Member Report
+   * Every member who ever had a gym membership, classified as loyal / new / returned / stopped.
+   */
+  loyalMembers: permissionProtectedProcedure(["report:active-membership"])
+    .query(({ ctx }) => buildLoyalMembersReport(ctx.db)),
 });

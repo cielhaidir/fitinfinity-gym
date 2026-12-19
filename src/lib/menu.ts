@@ -42,6 +42,7 @@ import {
   Tags,
   Database,
   Warehouse,
+  Heart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -476,6 +477,12 @@ export const Menu: { navMain: MenuGroup[] } = {
       url: "/reports",
       items: [
         {
+          title: "Laporan Tahunan",
+          url: "/reports/annual",
+          icon: BarChart3,
+          requiredPermission: "report:active-membership",
+        },
+        {
           title: "Member & Employee",
           icon: Users,
           items: [
@@ -495,6 +502,12 @@ export const Menu: { navMain: MenuGroup[] } = {
               title: "Member Berhenti",
               url: "/reports/churned-members",
               icon: UserX,
+              requiredPermission: "report:active-membership",
+            },
+            {
+              title: "Member Loyal",
+              url: "/reports/loyal-members",
+              icon: Heart,
               requiredPermission: "report:active-membership",
             },
             {
