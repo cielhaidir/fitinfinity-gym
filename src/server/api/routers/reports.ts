@@ -6,6 +6,7 @@ import {
 } from "@/server/api/trpc";
 import { toGMT8StartOfDay, toGMT8EndOfDay } from "@/lib/timezone";
 import { ACTIVE_SUB_WHERE } from "@/server/utils/subscriptionFilters";
+import { AGE_GROUP_KEYS, type AgeGroupKey, birthDateRange, getAgeGroup } from "@/lib/ageGroups";
 import { buildAnnualReport } from "@/server/utils/annualReport";
 import { buildLoyalMembersReport } from "@/server/utils/loyalMembers";
 
@@ -47,6 +48,7 @@ export const reportsRouter = createTRPCRouter({
           trainerId: z.string().optional(),
           salesId: z.string().optional(),
           search: z.string().optional(),
+          ageGroups: z.array(z.enum(AGE_GROUP_KEYS)).optional(),
           page: z.number().min(1).optional().default(1),
           pageSize: z.number().min(1).max(100).optional().default(25),
           sortBy: z.string().optional().default("name"),
@@ -188,6 +190,26 @@ export const reportsRouter = createTRPCRouter({
               some: { deletedAt: null, ...extraSubConditions },
             };
           }
+        }
+
+        // Members per age group for the filters above (before the age filter itself is applied)
+        const birthDates = await ctx.db.membership.findMany({
+          where: membershipWhere,
+          select: { user: { select: { birthDate: true } } },
+        });
+        const ageGroupCounts = Object.fromEntries(AGE_GROUP_KEYS.map((key) => [key, 0])) as Record<AgeGroupKey, number>;
+        for (const m of birthDates) ageGroupCounts[getAgeGroup(m.user.birthDate).key] += 1;
+
+        // Age group filter (a member matches if they fall in ANY of the ticked groups)
+        if (input.ageGroups?.length) {
+          membershipWhere.AND = [
+            {
+              OR: input.ageGroups.map((key) => {
+                const range = birthDateRange(key);
+                return { user: { birthDate: range ?? null } };
+              }),
+            },
+          ];
         }
 
         // The include subscription where differs by active/inactive:
@@ -333,6 +355,7 @@ export const reportsRouter = createTRPCRouter({
         return {
           items: transformedItems,
           totalCount,
+          ageGroupCounts,
           page: input.page,
           pageSize: input.pageSize,
         };

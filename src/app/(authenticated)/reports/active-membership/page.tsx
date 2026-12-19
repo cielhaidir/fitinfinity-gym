@@ -18,6 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import * as XLSX from "xlsx-js-style";
 import { ProtectedRoute } from "@/app/_components/auth/protected-route";
 import { useToast } from "@/hooks/use-toast";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AGE_GROUPS, type AgeGroupKey, getAge, getAgeGroup } from "@/lib/ageGroups";
 
 interface ActiveMembershipItem {
   membershipId: string;
@@ -62,8 +64,10 @@ export default function ActiveMembershipReportPage() {
   const [tempPackageType, setTempPackageType] = useState<string>("all");
   const [tempStatus, setTempStatus] = useState<string>("active");
   const [tempSalesId, setTempSalesId] = useState<string>("all");
+  const [tempAgeGroups, setTempAgeGroups] = useState<AgeGroupKey[]>([]);
 
   // Applied filter states
+  const [ageGroups, setAgeGroups] = useState<AgeGroupKey[]>([]);
   const [search, setSearch] = useState<string>("");
   const [startDate, setStartDate] = useState<Date | undefined>(subDays(new Date(), 30));
   const [endDate, setEndDate] = useState<Date | undefined>(new Date());
@@ -103,6 +107,7 @@ export default function ActiveMembershipReportPage() {
         : (packageType as "GYM_MEMBERSHIP" | "PERSONAL_TRAINER" | "GROUP_TRAINING"),
     salesId: salesId === "all" ? undefined : salesId,
     search: search || undefined,
+    ageGroups: ageGroups.length > 0 ? ageGroups : undefined,
     page,
     pageSize,
     sortBy,
@@ -127,6 +132,7 @@ export default function ActiveMembershipReportPage() {
     setPackageType(tempPackageType);
     setStatus(tempStatus);
     setSalesId(tempSalesId);
+    setAgeGroups(tempAgeGroups);
     setPage(1); // Reset to first page
     refetch();
   };
@@ -143,7 +149,9 @@ export default function ActiveMembershipReportPage() {
     setTempPackageType("all");
     setTempStatus("active");
     setTempSalesId("all");
+    setTempAgeGroups([]);
 
+    setAgeGroups([]);
     setSearch("");
     setStartDate(defaultStartDate);
     setEndDate(defaultEndDate);
@@ -184,6 +192,8 @@ export default function ActiveMembershipReportPage() {
       "Member Name": item.user.name || "N/A",
       "Email": item.user.email || "N/A",
       "Phone": item.user.phone || "N/A",
+      "Age": getAge(item.user.birthDate) ?? "N/A",
+      "Age Group": getAgeGroup(item.user.birthDate).label,
       "Package": item.subscription?.package.name || "N/A",
       "Package Type": item.subscription?.package.type || "N/A",
       "Start Date": item.subscription
@@ -230,6 +240,13 @@ export default function ActiveMembershipReportPage() {
                 : "Group Training",
       },
       { Metric: "Status Filter", Value: status === "active" ? "Active" : "Inactive" },
+      {
+        Metric: "Age Group Filter",
+        Value:
+          ageGroups.length > 0
+            ? AGE_GROUPS.filter((g) => ageGroups.includes(g.key)).map((g) => `${g.label} (${g.range})`).join(", ")
+            : "All Ages",
+      },
       { Metric: "Total Members", Value: reportData.totalCount.toString() },
       { Metric: "Search Query", Value: search || "None" },
     ];
@@ -522,6 +539,36 @@ export default function ActiveMembershipReportPage() {
                    </Select>
                  </div>
                </div>
+              <div>
+                <Label>Kategori Usia</Label>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {AGE_GROUPS.map((group) => (
+                    <label
+                      key={group.key}
+                      htmlFor={`age-${group.key}`}
+                      className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm hover:bg-muted/50"
+                    >
+                      <Checkbox
+                        id={`age-${group.key}`}
+                        checked={tempAgeGroups.includes(group.key)}
+                        onCheckedChange={(checked) =>
+                          setTempAgeGroups((prev) =>
+                            checked ? [...prev, group.key] : prev.filter((k) => k !== group.key),
+                          )
+                        }
+                      />
+                      <span className="flex-1">
+                        {group.label}{" "}
+                        <span className="text-xs text-muted-foreground">({group.range})</span>
+                      </span>
+                      <Badge variant="outline">{reportData?.ageGroupCounts?.[group.key] ?? 0}</Badge>
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Centang satu atau lebih kategori lalu klik Apply Filters. Tanpa centang berarti semua usia.
+                </p>
+              </div>
               <div className="flex gap-2 justify-end">
                 <Button variant="outline" onClick={handleResetFilters}>
                   <X className="mr-2 h-4 w-4" />
@@ -566,6 +613,7 @@ export default function ActiveMembershipReportPage() {
                     </th>
                     <th className="text-left py-3 px-2">Email</th>
                     <th className="text-left py-3 px-2">Phone</th>
+                    <th className="text-left py-3 px-2">Usia</th>
                     <th className="text-left py-3 px-2">Package</th>
                     <th className="text-left py-3 px-2">Package Type</th>
                     <th className="text-left py-3 px-2">Sales</th>
@@ -589,7 +637,7 @@ export default function ActiveMembershipReportPage() {
                 <tbody>
                   {isLoadingReport ? (
                     <tr>
-                      <td colSpan={11} className="py-8 text-center">
+                      <td colSpan={12} className="py-8 text-center">
                         <Skeleton className="h-8 w-full" />
                       </td>
                     </tr>
@@ -606,6 +654,12 @@ export default function ActiveMembershipReportPage() {
                         </td>
                         <td className="py-3 px-2">
                           <div className="text-sm">{item.user.phone || "N/A"}</div>
+                        </td>
+                        <td className="py-3 px-2">
+                          <div className="text-sm">
+                            {getAge(item.user.birthDate) !== null ? `${getAge(item.user.birthDate)} thn` : "-"}
+                          </div>
+                          <div className="text-xs text-muted-foreground">{getAgeGroup(item.user.birthDate).label}</div>
                         </td>
                         <td className="py-3 px-2">
                           <div className="font-medium">
@@ -670,7 +724,7 @@ export default function ActiveMembershipReportPage() {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={11} className="py-8 text-center text-muted-foreground">
+                      <td colSpan={12} className="py-8 text-center text-muted-foreground">
                         No memberships found for the selected filters.
                       </td>
                     </tr>
